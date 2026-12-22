@@ -134,6 +134,19 @@ class TestShuffleImages(unittest.TestCase):
         loader = self.make_loader([first, second], batch_size=3, shuffle_images=False)
         self.assertEqual(self.filenames(loader), [["2.jpg", "2.jpg"], ["10.jpg", "10.jpg"], ["1.jpg"]])
 
+    def test_flipped_records_stay_with_their_source_image(self):
+        dataset = self.make_dataset(
+            "images", [("10.jpg", (64, 64)), ("2.jpg", (64, 64))], flip_x=True, flip_y=True,
+        )
+        loader = self.make_loader([dataset], batch_size=1, shuffle_images=False)
+        for _ in range(2):
+            items = [batch.file_items[0] for batch in loader]
+            self.assertEqual([Path(item.path).name for item in items], ["2.jpg"] * 4 + ["10.jpg"] * 4)
+            for group in (items[:4], items[4:]):
+                self.assertEqual({(item.flip_x, item.flip_y) for item in group},
+                                 {(False, False), (True, False), (False, True), (True, True)})
+            trigger_dataloader_setup_epoch(loader)
+
     def test_pooled_sources_sort_together_and_keep_incompatible_settings_apart(self):
         first = self.make_dataset("first", [("10.jpg", (64, 64)), ("3.jpg", (64, 64))])
         second = self.make_dataset("second", [("2.jpg", (64, 64)), ("11.jpg", (64, 64))])
@@ -145,6 +158,17 @@ class TestShuffleImages(unittest.TestCase):
         self.assertEqual(self.filenames(loader), expected)
         trigger_dataloader_setup_epoch(loader)
         self.assertEqual(self.filenames(loader), expected)
+
+    def test_pooled_sources_with_mixed_batch_sizes_remain_ordered(self):
+        first = self.make_dataset("first", [("10.jpg", (64, 64)), ("2.jpg", (64, 64))], batch_size=2)
+        second = self.make_dataset("second", [("3.jpg", (64, 64)), ("1.jpg", (64, 64))], batch_size=1)
+        third = self.make_dataset("third", [("4.jpg", (64, 64)), ("11.jpg", (64, 64))], batch_size=2)
+        loader = self.make_loader([first, second, third], pool_datasets=True, shuffle_images=False)
+        expected = [["2.jpg", "4.jpg"], ["10.jpg", "11.jpg"], ["1.jpg"], ["3.jpg"]]
+        self.assertIsInstance(loader.sampler, SequentialSampler)
+        for _ in range(2):
+            self.assertEqual(self.filenames(loader), expected)
+            trigger_dataloader_setup_epoch(loader)
 
     def test_unbucketed_json_sources_sort_by_filename_with_path_ties(self):
         dataset = self.make_dataset("images", [
