@@ -357,6 +357,8 @@ export interface CaptionProcessConfig {
     vision_bf16?: boolean;
     video_fps?: number;
     system_prompt?: string;
+    caption_grounding?: boolean;
+    use_existing_caption?: boolean;
   }
 }
 

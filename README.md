@@ -319,7 +319,8 @@ train:
 
 Each epoch uses natural filename order (for example, `2.jpg` before `10.jpg`). Repeats and pre-generated flips of
 the same image appear together in this order. Separate datasets are read in configuration order. With **Pool
-Datasets** enabled, filenames are sorted across the pooled folders, with the path breaking filename ties.
+Datasets** enabled, filenames are sorted across folders within each batch-size pool, with the path breaking filename
+ties. Pools are read in the order their batch sizes first appear in the configuration.
 
 Batches still come from compatible buckets. Each bucket takes its images in filename order and the resulting batches
 are ordered by their first image. This can place a later filename ahead of an earlier one from another bucket.
